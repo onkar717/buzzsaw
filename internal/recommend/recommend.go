@@ -44,6 +44,16 @@ const (
 	RuleRetryInflatedHds = "retry-inflated-heads"
 )
 
+// Waste class rules, one per class of the waste table that is not already
+// covered by RuleCancelledWaste.
+const (
+	RuleUnchangedSched = "unchanged-schedule-waste"
+	RuleDuplicateEvent = "duplicate-event-waste"
+	RuleRedRerun       = "red-rerun-waste"
+	RuleTimedOut       = "timed-out-waste"
+	RuleWaitPolling    = "wait-polling-waste"
+)
+
 // BaseLabel marks every issue Buzzsaw renders.
 const BaseLabel = "buzzsaw"
 

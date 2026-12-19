@@ -25,6 +25,8 @@ bin/buzzsaw loop     --repo OWNER/REPO --profile hive     # unstick and queue fe
 
 `queue` has three subcommands: `run` (live adapter, temporary branches; `--forge github|forgejo|gitea|gitlab`), `shadow` (virtual queues, read-only against a live repo) and `report` (summarise an event log). See `docs/design-merge-queue.md`. With `--hive-url` the queue also waits for reviews without ejecting (`docs/review-readiness.md`). Review wait, in-review time, history and `/metrics`: `docs/review-time.md`.
 
+`diagnose` also prints a waste table: runner minutes that produced no result, by class (unchanged scheduled runs on the same SHA, duplicate same-SHA triggers, reruns that stayed red, timed out jobs, cancelled jobs, wait or polling jobs holding a runner idle). Each job is counted in one class only, so the classes never sum above the total, and every row carries example run links and a fix hint; classes above 5% of a workflow's minutes become recommendations that cite that evidence.
+
 `unstick` classifies why open PRs are not merging (infra-stale, own-trivial, real failure, conflict, needs-human) and plans paced batches; read-only by default, `--apply` runs only allowlisted actions behind a kill switch. See `docs/unstick.md`.
 
 `loop` closes the circuit between unstick and the merge queue: ready or fixed PRs go to queue admit, queue ejections come back for classification, a comment or label, and guarded re-admission (max re-admits, cool-down, parking, kill switch). Dry run by default; `GET /v1/loop` serves the panel. See `docs/loop.md`.

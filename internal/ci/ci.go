@@ -14,6 +14,13 @@ const (
 	ConclusionFailure   = "failure"
 	ConclusionCancelled = "cancelled"
 	ConclusionSkipped   = "skipped"
+	ConclusionTimedOut  = "timed_out"
+)
+
+// Trigger events reported in Run.Event. Adapters pass the native event name
+// through; these are the ones core packages look at.
+const (
+	EventSchedule = "schedule"
 )
 
 const secondsPerMinute = 60
@@ -74,6 +81,8 @@ type Run struct {
 	CreatedAt  time.Time `json:"created_at"`
 	PRs        []PRRef   `json:"prs"`
 	Jobs       []Job     `json:"jobs"`
+	// Event is the native trigger (pull_request, push, schedule, ...); empty when unknown.
+	Event string `json:"event,omitempty"`
 }
 
 // Query bounds a ListRuns call.

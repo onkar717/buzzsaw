@@ -8,6 +8,15 @@ Top minute sinks:
     2.4 min/head   10.1%  [job] docker / build
     2.4 min/head   10.1%  [job] tests / lint
 
+Waste by class (measured), 8.0 of 119.0 runner min (6.7%); each job counted in one class only:
+       0.0 min    0.0%  unchanged-schedule
+       0.0 min    0.0%  duplicate-event
+       0.0 min    0.0%  red-rerun
+       0.0 min    0.0%  timed-out
+       8.0 min    6.7%  cancelled  e.g. run 3
+      fix: Make expensive jobs depend on a fast preflight (needs:) so a superseded push cancels cheap work first; keep concurrency cancel-in-progress on PR heads.
+       0.0 min    0.0%  wait-polling
+
 Recommendations (1), by estimated minutes saved per head:
 
 1. Skip "unit" (tests) on docs-only changes  [docs-only-skip, size S]

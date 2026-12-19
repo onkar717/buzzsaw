@@ -74,6 +74,7 @@ type apiRun struct {
 	StartedAt  time.Time `json:"run_started_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 	HeadBranch string    `json:"head_branch"`
+	Event      string    `json:"event"`
 	HeadRepo   struct {
 		FullName string `json:"full_name"`
 	} `json:"head_repository"`
@@ -229,7 +230,7 @@ func dedupeRuns(runs []apiRun) []apiRun {
 }
 
 func toRun(r apiRun, jobs []apiJob) ci.Run {
-	run := ci.Run{ID: r.ID, Workflow: r.Name, Conclusion: r.Conclusion, HeadSHA: r.HeadSHA, Attempt: max(r.RunAttempt, 1), CreatedAt: r.CreatedAt}
+	run := ci.Run{ID: r.ID, Workflow: r.Name, Conclusion: r.Conclusion, HeadSHA: r.HeadSHA, Attempt: max(r.RunAttempt, 1), CreatedAt: r.CreatedAt, Event: r.Event}
 	for _, p := range r.PullRequests {
 		run.PRs = append(run.PRs, ci.PRRef{Number: p.Number, BaseRef: p.Base.Ref})
 	}

@@ -248,6 +248,9 @@
           "until": {
             "format": "date-time",
             "type": "string"
+          },
+          "waste": {
+            "$ref": "#/components/schemas/WasteTable"
           }
         },
         "required": [
@@ -1010,7 +1013,12 @@
               "shard-imbalance",
               "cancelled-waste",
               "high-rerun-rate",
-              "retry-inflated-heads"
+              "retry-inflated-heads",
+              "unchanged-schedule-waste",
+              "duplicate-event-waste",
+              "red-rerun-waste",
+              "timed-out-waste",
+              "wait-polling-waste"
             ],
             "type": "string"
           },
@@ -1398,6 +1406,94 @@
           "summary": {
             "description": "total, classes, actions, merge_ready, unlockable, estimated_merges_unlocked (an estimate)",
             "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "WasteTable": {
+        "description": "Runner minutes that produced no result, by class. Each ran job is counted in at most one class, so waste_minutes never exceeds total_minutes. Measured, no assumed factor.",
+        "properties": {
+          "classes": {
+            "items": {
+              "properties": {
+                "examples": {
+                  "items": {
+                    "properties": {
+                      "job": {
+                        "type": "string"
+                      },
+                      "run_id": {
+                        "type": "integer"
+                      },
+                      "url": {
+                        "format": "uri",
+                        "type": "string"
+                      },
+                      "workflow": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "fix_hint": {
+                  "type": "string"
+                },
+                "jobs": {
+                  "type": "integer"
+                },
+                "minutes": {
+                  "type": "number"
+                },
+                "name": {
+                  "enum": [
+                    "unchanged-schedule",
+                    "duplicate-event",
+                    "red-rerun",
+                    "timed-out",
+                    "cancelled",
+                    "wait-polling"
+                  ],
+                  "type": "string"
+                },
+                "share_of_total": {
+                  "type": "number"
+                },
+                "workflows": {
+                  "items": {
+                    "properties": {
+                      "jobs": {
+                        "type": "integer"
+                      },
+                      "minutes": {
+                        "type": "number"
+                      },
+                      "workflow": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "label": {
+            "const": "measured",
+            "type": "string"
+          },
+          "total_minutes": {
+            "type": "number"
+          },
+          "waste_minutes": {
+            "type": "number"
+          },
+          "waste_share_of_total": {
+            "type": "number"
           }
         },
         "type": "object"

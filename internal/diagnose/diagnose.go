@@ -16,6 +16,7 @@ import (
 	"github.com/hivecommons/buzzsaw/internal/measure"
 	"github.com/hivecommons/buzzsaw/internal/recommend"
 	"github.com/hivecommons/buzzsaw/internal/stats"
+	"github.com/hivecommons/buzzsaw/internal/waste"
 )
 
 // Thresholds. Each is a named constant so behavior is explicit and testable.
@@ -30,6 +31,7 @@ const (
 	minCancelPerHead  = 0.5
 	cancelRecoverable = 0.5
 	rerunShareThresh  = 0.10
+	wasteShareThresh  = 0.05
 	retryHeadsPerPR   = 1.5
 	targetHeadsPerPR  = 1.25
 	fileWorkers       = 8
@@ -74,6 +76,7 @@ type Diagnosis struct {
 	Heads           int                        `json:"heads"`
 	MinutesPerHead  float64                    `json:"minutes_per_head_mean"`
 	Sinks           []SinkShare                `json:"sinks"`
+	Waste           waste.Table                `json:"waste"`
 	Recommendations []recommend.Recommendation `json:"recommendations"`
 }
 
@@ -118,10 +121,11 @@ func Diagnose(ctx context.Context, ad ci.Adapter, runs []ci.Run, rep measure.Rep
 	opts = opts.withDefaults()
 	d := Diagnosis{SchemaVersion: recommend.SchemaVersion, Backend: ad.Name(), Repo: ad.Repo(), Since: rep.Since, Until: rep.Until, Heads: rep.Heads, MinutesPerHead: rep.MinutesPerHead, Recommendations: []recommend.Recommendation{}}
 	d.Sinks = rankSinks(rep)
+	d.Waste = waste.Classify(ad.Repo(), ad.Name(), runs)
 	if rep.Heads == 0 {
 		return d, nil
 	}
-	a := &analysis{repo: ad.Repo(), runs: runs, rep: rep, opts: opts}
+	a := &analysis{repo: ad.Repo(), runs: runs, rep: rep, opts: opts, waste: d.Waste}
 	var err error
 	if a.docs, err = docOnlyHeads(ctx, ad, runs, opts); err != nil {
 		return d, err
@@ -133,6 +137,7 @@ func Diagnose(ctx context.Context, ad ci.Adapter, runs []ci.Run, rep measure.Rep
 	recs = append(recs, a.cancelledWaste()...)
 	recs = append(recs, a.highRerunRate()...)
 	recs = append(recs, a.retryInflated()...)
+	recs = append(recs, a.wasteClasses()...)
 	sort.SliceStable(recs, func(i, j int) bool {
 		si, sj := recs[i].EstMinutesSaved.Value, recs[j].EstMinutesSaved.Value
 		if si != sj {
@@ -262,11 +267,12 @@ func docOnlyHeads(ctx context.Context, ad ci.Adapter, runs []ci.Run, opts Option
 }
 
 type analysis struct {
-	repo string
-	runs []ci.Run
-	rep  measure.Report
-	opts Options
-	docs docInfo
+	repo  string
+	runs  []ci.Run
+	rep   measure.Report
+	opts  Options
+	docs  docInfo
+	waste waste.Table
 }
 
 func (a *analysis) heads() float64 { return float64(a.rep.Heads) }

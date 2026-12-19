@@ -8,6 +8,7 @@ import (
 	"github.com/hivecommons/buzzsaw/internal/ci"
 	"github.com/hivecommons/buzzsaw/internal/recommend"
 	"github.com/hivecommons/buzzsaw/internal/stats"
+	"github.com/hivecommons/buzzsaw/internal/waste"
 )
 
 // docsOnlySkip finds jobs that only ever passed on docs-only PRs.
@@ -335,3 +336,73 @@ func (a *analysis) retryInflated() []recommend.Recommendation {
 }
 
 func fmtF(v float64) string { return fmt.Sprintf("%.1f", v) }
+
+// wasteRules maps the waste classes that get their own recommendation to a
+// rule id and change kind. Cancelled waste keeps its per-workflow rule above.
+var wasteRules = map[string]struct{ rule, kind, rollback string }{
+	waste.ClassUnchangedSchedule: {recommend.RuleUnchangedSched, "skip_unchanged_schedule", "Remove the SHA comparison step; the schedule runs on every tick again."},
+	waste.ClassDuplicateEvent:    {recommend.RuleDuplicateEvent, "dedupe_triggers", "Remove the event guard or concurrency group; every trigger runs again."},
+	waste.ClassRedRerun:          {recommend.RuleRedRerun, "classify_before_rerun", "Allow unconditional reruns again."},
+	waste.ClassTimedOut:          {recommend.RuleTimedOut, "set_timeout", "Remove or raise timeout-minutes."},
+	waste.ClassWaitPolling:       {recommend.RuleWaitPolling, "split_wait_job", "Merge the split jobs back into one."},
+}
+
+// wasteClasses turns each waste class with a material share of a workflow's
+// minutes into a recommendation that cites the class evidence.
+func (a *analysis) wasteClasses() []recommend.Recommendation {
+	wfMinutes := map[string]float64{}
+	for _, w := range a.rep.Workflows {
+		wfMinutes[w.Name] = w.TotalMinutes
+	}
+	var out []recommend.Recommendation
+	for _, class := range waste.Order {
+		spec, ok := wasteRules[class]
+		if !ok {
+			continue
+		}
+		c := a.waste.Class(class)
+		for _, wf := range c.Workflows {
+			total := wfMinutes[wf.Workflow]
+			perHead := wf.Minutes / a.heads()
+			if total <= 0 || wf.Minutes/total < wasteShareThresh || perHead < minSavingPerHead || wf.Jobs < a.opts.MinSamples {
+				continue
+			}
+			t := recommend.Target{Workflow: wf.Workflow}
+			r := a.base(spec.rule, fmt.Sprintf("Cut %s waste in %q", class, wf.Workflow), t)
+			r.Evidence = recommend.Evidence{
+				Summary: fmt.Sprintf("%.0f%% of the runner minutes of %q (%s min over %d jobs) fall in the %s waste class, measured with each job counted in one class only. Example runs: %s.", wf.Minutes/total*100, wf.Workflow, fmtF(wf.Minutes), wf.Jobs, class, exampleList(c.Examples, wf.Workflow)),
+				Metrics: []recommend.Metric{metric(class+" minutes", wf.Minutes, "min"), metric(class+" share of workflow minutes", wf.Minutes/total*100, "%"), metric(class+" minutes per head", perHead, "min"), metric(class+" jobs", float64(wf.Jobs), "jobs")},
+			}
+			r.ProposedChange.Kind = spec.kind
+			r.ProposedChange.Description = fmt.Sprintf("In %q: %s", wf.Workflow, c.Hint)
+			r.Outcome = fmt.Sprintf("The %s class of %q approaches zero, saving up to %s runner minutes per head.", class, wf.Workflow, fmtF(perHead))
+			r.AcceptanceCriteria = []string{fmt.Sprintf("%s share of minutes for %q falls below %.0f%% over 20 or more heads.", class, wf.Workflow, wasteShareThresh*100), "No required check is skipped on a valid head."}
+			r.EstMinutesSaved = recommend.Saving{Value: round(perHead), Label: recommend.LabelEstimate, Basis: fmt.Sprintf("Measured %s minutes in this workflow divided by all heads in the window; an estimate because it assumes the class is removed entirely.", class)}
+			r.SafetyCheck.Description = "The change removes or reorders runs that produced no result; confirm every required check still runs once on a final head."
+			r.SafetyCheck.Replay = notApplicable("Trigger or timeout change; no history replay applies. Verified after merge by re-measuring the waste table.")
+			r.Rollback = spec.rollback
+			r.Size = recommend.SizeS
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// exampleList renders the example runs of one workflow as links or ids.
+func exampleList(ex []waste.Example, workflow string) string {
+	var parts []string
+	for _, e := range ex {
+		if e.Workflow != workflow {
+			continue
+		}
+		if e.URL != "" {
+			parts = append(parts, e.URL)
+		} else {
+			parts = append(parts, fmt.Sprintf("run %d", e.RunID))
+		}
+	}
+	if len(parts) == 0 {
+		return "none recorded"
+	}
+	return strings.Join(parts, ", ")
+}

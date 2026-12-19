@@ -8,7 +8,7 @@
   "required": ["id", "rule", "title", "evidence", "proposed_change", "outcome", "acceptance_criteria", "est_minutes_saved_per_head", "safety_check", "rollback", "size", "labels"],
   "properties": {
     "id": {"type": "string", "pattern": "^bz-[0-9a-f]{12}$", "description": "Stable: hash of repo, rule and target workflow/job."},
-    "rule": {"type": "string", "enum": ["docs-only-skip", "duplicate-lanes", "shard-imbalance", "cancelled-waste", "high-rerun-rate", "retry-inflated-heads"]},
+    "rule": {"type": "string", "enum": ["docs-only-skip", "duplicate-lanes", "shard-imbalance", "cancelled-waste", "high-rerun-rate", "retry-inflated-heads", "unchanged-schedule-waste", "duplicate-event-waste", "red-rerun-waste", "timed-out-waste", "wait-polling-waste"]},
     "title": {"type": "string"},
     "evidence": {
       "type": "object",
